@@ -78,4 +78,156 @@ if(page==='import')el('import-file').onchange=async e=>{let file=e.target.files[
 async function unzip(buffer){let v=new DataView(buffer),bytes=new Uint8Array(buffer),out=new Map(),e=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw Error('Geen geldig ZIP-bestand.');let offset=v.getUint32(e+16,true),count=v.getUint16(e+10,true);if(count>1000)throw Error('Te veel bestanden.');for(let i=0;i<count;i++){if(v.getUint32(offset,true)!==0x02014b50)throw Error('Ongeldige ZIP-inhoud.');let method=v.getUint16(offset+10,true),size=v.getUint32(offset+20,true),uncompressed=v.getUint32(offset+24,true),nl=v.getUint16(offset+28,true),extra=v.getUint16(offset+30,true),comment=v.getUint16(offset+32,true),local=v.getUint32(offset+42,true),name=new TextDecoder().decode(bytes.slice(offset+46,offset+46+nl));if(uncompressed>12e6)throw Error('Bestand te groot.');let pos=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true),raw=bytes.slice(pos,pos+size);if(method===8){let stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));raw=new Uint8Array(await new Response(stream).arrayBuffer())}else if(method!==0)throw Error('Niet-ondersteunde ZIP-compressie.');out.set(name,raw);offset+=46+nl+extra+comment}return out}
 async function parseImport(file){if(file.size>15e6)throw Error('Bestand is te groot.');let data,files;if(file.name.toLowerCase().endsWith('.zip')){files=await unzip(await file.arrayBuffer());let name=[...files.keys()].find(n=>/(^|\/)golfboekje\.json$/i.test(n))||[...files.keys()].find(n=>n.endsWith('.json'));if(!name)throw Error('Geen golfboekje.json gevonden.');data=JSON.parse(new TextDecoder().decode(files.get(name)))}else data=JSON.parse(await file.text());if(!data||(!Array.isArray(data.notes)&&!data.routine&&!data.training))throw Error('Ongeldig golfboekje-bestand.');let notes=[];for(let n of data.notes||[]){if(!n||typeof n.text!=='string'||!n.text.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(n.date)||!subjects.includes(n.subject))throw Error('Datum, onderwerp of tekst ontbreekt.');let image=n.image||'';if(files&&files.has(image)){let mime=image.toLowerCase().endsWith('.png')?'image/png':/\.jpe?g$/i.test(image)?'image/jpeg':image.endsWith('.webp')?'image/webp':'image/gif';image=await fileData(new Blob([files.get(image)],{type:mime}))}if(!imgOkay(image))throw Error('Een aantekening heeft geen geldige tekening.');notes.push({id:typeof n.id==='string'&&n.id?n.id:crypto.randomUUID(),date:n.date,subject:n.subject,text:n.text.trim(),title:typeof n.title==='string'?n.title:'',image})}let routine=data.routine||null;if(routine){if(!Array.isArray(routine.steps)||!routine.steps.length||routine.steps[0].start!==0||routine.steps.at(-1).end!==30||routine.steps.some((s,i)=>!Number.isInteger(s.start)||!Number.isInteger(s.end)||s.end<=s.start||(i>0&&s.start!==routine.steps[i-1].end)||typeof s.title!=='string'||typeof s.text!=='string'))throw Error('De routine moet aaneengesloten 30 minuten duren.')}let training=data.training||null;if(training){if(typeof training!=='object'||Array.isArray(training))throw Error('Ongeldige trainingsroutines.');for(let [category,r] of Object.entries(training)){if(!trainingCategories.includes(category)||!r||!Array.isArray(r.steps)||!r.steps.length||r.steps[0].start!==0||r.steps.some((s,i)=>!s||!Number.isInteger(s.start)||!Number.isInteger(s.end)||s.end<=s.start||(i>0&&s.start!==r.steps[i-1].end)||typeof s.title!=='string'||typeof s.text!=='string'||(s.noteIds!==undefined&&(!Array.isArray(s.noteIds)||s.noteIds.some(id=>typeof id!=='string')))))throw Error('Ongeldige trainingsroutine voor '+category+'.')}}return{notes,routine,training}}
 render();
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}</script></body></html>
+</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}</script><script>
+/* Private GitHub synchronization. No credentials in this source. */
+(() => {
+  'use strict';
+  const repo = 'sneipah-golf/nicos-golf-lab-data';
+  const endpoint = 'https://api.github.com/repos/' + repo;
+  const path = '/contents/golfboekje.json';
+  const tokenKey = 'golfboekje.github.token.v1', baseKey = 'golfboekje.github.base.v1';
+  const tokenLink = 'https://github.com/settings/personal-access-tokens/new?name=Golf%20Lab&target_name=sneipah-golf&expires_in=365&contents=write';
+  const get = k => {try{return localStorage.getItem(k)||''}catch{return ''}};
+  let token = get(tokenKey), busy = false, timer, status = '', conflicts = [], pending = false;
+  let base; try {base = JSON.parse(get(baseKey)) || {}} catch {base = {}}
+  const empty = () => ({notes:[],routine:null,training:{},revision:0});
+  const canonical = v => v === null || typeof v !== 'object' ? JSON.stringify(v) :
+    Array.isArray(v) ? '['+v.map(canonical).join(',')+']' :
+    '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+  const sig = async v => v === undefined ? '' : Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(v))))).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const entries = s => new Map([
+    ...s.notes.map(n=>['note:'+n.id,n]),
+    ...(s.routine?[['routine',s.routine]]:[]),
+    ...Object.entries(s.training||{}).map(([k,v])=>['training:'+k,v])
+  ]);
+  const signatures = async m => Object.fromEntries(await Promise.all([...m].map(async ([k,v])=>[k,await sig(v)])));
+  const matches = (a,b) => canonical(a)===canonical(b);
+  const bytesToB64 = bytes => {let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s)};
+  const b64toText = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+  const api = async (suffix, options = {}) => {
+    const response = await fetch(endpoint+suffix, {
+      method:options.method||'GET', cache:'no-store', credentials:'omit', redirect:'error',
+      headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28',...(options.body?{'Content-Type':'application/json'}:{})},
+      ...(options.body?{body:JSON.stringify(options.body)}:{})
+    });
+    if(options.allow404 && response.status===404)return null;
+    if(!response.ok){const e=new Error(response.status===401?'Toegangssleutel verlopen of ongeldig.':response.status===403?'Geen toegang of tijdelijk limiet bereikt.':response.status===404?'Privé-repository niet toegankelijk.':response.status===409||response.status===422?'Gelijktijdige wijziging; opnieuw proberen.':'GitHub-fout '+response.status+'.');e.code=response.status;throw e}
+    return response.json();
+  };
+  async function remoteState(){
+    const r=await api('');
+    if(r.full_name!==repo||r.private!==true)throw Error('Synchronisatie gestopt: opslag is niet privé.');
+    const f=await api(path+'?ref=main',{allow404:true});
+    if(!f){if(Object.keys(base).length)throw Error('Online bestand ontbreekt; lokale gegevens zijn behouden.');return {data:empty(),sha:null};}
+    if(f.type!=='file'||typeof f.sha!=='string')throw Error('Ongeldig online bestand.');
+    let raw=f.content&&f.encoding==='base64'?f:await api('/git/blobs/'+encodeURIComponent(f.sha));
+    const data=JSON.parse(b64toText(raw.content||''));
+    // Reuse the app's import validation and keep its revision metadata.
+    const valid=await parseImport(new File([JSON.stringify(data)],'golfboekje.json',{type:'application/json'}));
+    if(!Array.isArray(data.notes)||!Number.isSafeInteger(data.revision)||data.revision<0||
+       new Set(valid.notes.map(n=>n.id)).size!==valid.notes.length)throw Error('Online gegevens ongeldig.');
+    return {data:{...data,notes:valid.notes,routine:valid.routine,training:valid.training||{}},sha:f.sha};
+  }
+  async function merge(local, remote, selected){
+    const l=entries(local),r=entries(remote),lh=await signatures(l),rh=await signatures(r);
+    const all=new Set([...Object.keys(base),...l.keys(),...r.keys()]);
+    const result=new Map();const clashes=[];
+    for(const k of all){
+      const b=base[k]||'',a=lh[k]||'',c=rh[k]||'';
+      let v;
+      if(a===c)v=l.get(k);
+      else if(a===b)v=r.get(k);
+      else if(c===b)v=l.get(k);
+      else if(selected)v=selected==='local'?l.get(k):r.get(k);
+      else {clashes.push(k);continue}
+      if(v!==undefined)result.set(k,v);
+    }
+    const notes=[...result].filter(([k])=>k.startsWith('note:')).map(([,v])=>v);
+    const training=Object.fromEntries([...result].filter(([k])=>k.startsWith('training:')).map(([k,v])=>[k.slice(9),v]));
+    const normal = ns => canonical([...ns].sort((a,b)=>a.id.localeCompare(b.id)));
+    const sameLocal=normal(notes)===normal(local.notes), sameRemote=normal(notes)===normal(remote.notes);
+    let revision=Math.max(local.revision||0,remote.revision||0);
+    if(!sameLocal&&!sameRemote)revision++;
+    let routine=result.get('routine')||null;
+    if(routine){
+      const currentLocal=sameLocal&&matches(routine,local.routine)&&routine.revision===local.revision;
+      const currentRemote=sameRemote&&matches(routine,remote.routine)&&routine.revision===remote.revision;
+      routine={...routine,revision:currentLocal||currentRemote?revision:Math.min(routine.revision??-1,revision-1)};
+    }
+    return {data:{notes,routine,training,revision},clashes,rh};
+  }
+  const oldPersist=persist,oldRender=render;
+  function refresh(){
+    if(page==='home'||page==='sync'||page==='dates'||page==='subjects'||page==='dateGroup'||page==='subjectGroup'||page==='routine'||page==='training'||page==='trainingDetail'||page==='detail')render();
+    else if(page==='search')updateSearch();
+  }
+  function show(msg){status=msg;const e=document.getElementById('sync-status');if(e)e.textContent=msg;}
+  const saveBase = hash => {try{localStorage.setItem(baseKey,JSON.stringify(hash));base=hash;return true}catch{show('Synchronisatie gestopt: browseropslag vol.');return false}};
+  function schedule(delay=600){clearTimeout(timer);if(token&&!conflicts.length)timer=setTimeout(()=>sync(),delay);}
+  persist = function(next){
+    const ok=oldPersist(next);if(ok&&token){pending=true;show('Lokaal opgeslagen · synchronisatie volgt');schedule()}return ok;
+  };
+  async function sync(selected, connecting=false){
+    if(!token||busy||(!selected&&conflicts.length))return;
+    if(!navigator.onLine){show('Offline · lokaal opgeslagen');return}
+    busy=true;pending=false;show('Synchroniseren…');
+    try{
+      const remote=await remoteState();
+      // Capture after network read; no local changes can be lost while hashing.
+      let local,merged;
+      do {local=state;merged=await merge(local,remote.data,selected)} while(local!==state);
+      if(merged.clashes.length){conflicts=merged.clashes;show('Verschillende wijzigingen · kies een versie');if(page==='sync')render();return;}
+      conflicts=[];
+      const data=merged.data;
+      if(!matches(local,data)&&!oldPersist(data))throw Error('Lokale opslag vol; niets overschreven.');
+      if(!saveBase(merged.rh))return;
+      if(!matches(remote.data,data)){
+        const content=bytesToB64(new TextEncoder().encode(JSON.stringify(data)));
+        await api(path,{method:'PUT',body:{message:'Golfboekje synchroniseren',content,branch:'main',...(remote.sha?{sha:remote.sha}:{})}});
+        if(!saveBase(await signatures(entries(data))))return;
+      }
+      show('Gesynchroniseerd · '+new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}));
+      if(connecting){try{localStorage.setItem(tokenKey,token)}catch{notify('Sleutel kon niet worden bewaard.')}} 
+      refresh();
+    }catch(e){show('Niet gesynchroniseerd · '+(e.message||'Verbinding mislukt'));if(connecting){token='';try{localStorage.removeItem(tokenKey)}catch{};if(page==='sync')render();}if(e.code===409||e.code===422)schedule(3000)}
+    finally{busy=false;if(pending)schedule()}
+  }
+  function renderSync(){
+    app.innerHTML=head('Synchroniseren')+
+      '<p>Je gegevens blijven in je privé-opslag op GitHub. Notities blijven ook op dit apparaat staan.</p>'+
+      '<p class="notice" id="sync-status">'+esc(status||(token?'Verbonden':'Nog niet verbonden'))+'</p>'+
+      (token?'<button class="btn solid" id="sync-now">Nu synchroniseren</button><button class="btn" id="sync-disconnect">Verbinding verbreken</button>':
+      '<p>Maak op GitHub een persoonlijke toegangssleutel aan, uitsluitend voor <strong>nicos-golf-lab-data</strong> met Contents: Read and write. Gebruik de sleutel alleen op je eigen apparaten.</p>'+
+      '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="'+esc(tokenLink)+'" target="_blank" rel="noopener noreferrer">Toegangssleutel maken op GitHub</a>'+
+      '<form id="sync-form"><label for="sync-token">Toegangssleutel</label><input id="sync-token" type="password" autocomplete="off" spellcheck="false" required placeholder="github_pat_…"><p class="muted">De sleutel wordt alleen in deze browser bewaard, niet op GitHub. Vernieuw hem wanneer hij verloopt. Gebruik geen gedeeld apparaat.</p><button class="btn solid" type="submit">Verbinden</button></form>')+
+      (conflicts.length?'<div class="notice">Op '+conflicts.length+' onderdeel/onderdelen zijn gelijktijdige wijzigingen gevonden. Alleen voor deze verschillen kies je welke versie behouden blijft. Andere wijzigingen worden samengevoegd.</div><button class="btn" id="sync-local">Mijn wijzigingen behouden</button><button class="btn" id="sync-online">Online wijzigingen behouden</button>':'');
+    const el=id=>document.getElementById(id);
+    if(el('sync-form'))el('sync-form').onsubmit=e=>{
+      e.preventDefault();const t=el('sync-token').value.trim();
+      if(!/^github_pat_[A-Za-z0-9_]+$/.test(t)){show('Gebruik een fine-grained GitHub-toegangssleutel.');return;}
+      token=t;render();sync(undefined,true);
+    };
+    if(el('sync-now'))el('sync-now').onclick=()=>sync();
+    if(el('sync-disconnect'))el('sync-disconnect').onclick=()=>{if(busy){show('Wacht tot de synchronisatie klaar is.');return}if(!confirm('Verbinding verbreken? Je notities blijven op dit apparaat.'))return;token='';localStorage.removeItem(tokenKey);conflicts=[];status='Niet verbonden';render()};
+    if(el('sync-local'))el('sync-local').onclick=()=>sync('local');
+    if(el('sync-online'))el('sync-online').onclick=()=>sync('online');
+  }
+  render=function(){
+    if(page==='sync'){renderSync();return}
+    oldRender();
+    if(page==='home'){
+      const b=document.createElement('button');b.className='import';b.dataset.go='sync';b.style.display='block';b.style.margin='6px auto 0';b.textContent='Synchroniseren';
+      const p=document.createElement('p');p.id='sync-status';p.className='muted';p.style.textAlign='center';p.style.fontSize='12px';p.textContent=status||(token?'Verbonden':'Nog niet verbonden');app.append(b,p);
+    }
+    if(page==='import'){
+      const ps=app.querySelectorAll('p.muted');if(ps.length)ps[ps.length-1].textContent='Na import worden gegevens lokaal bewaard en, zodra verbonden, gesynchroniseerd met je privé-repository.';
+    }
+  };
+  window.addEventListener('online',()=>schedule(0));
+  window.addEventListener('focus',()=>schedule(0));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(0)});
+  setInterval(()=>{if(!document.hidden)schedule(0)},60000);
+  render();if(token)schedule(200);
+})();
+
+</script></body></html>
