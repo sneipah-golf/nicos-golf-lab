@@ -1,0 +1,18 @@
+{
+  "name": "Nico's Golf Lab",
+  "short_name": "Golf Lab",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eae5d8",
+  "theme_color": "#173e2c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
