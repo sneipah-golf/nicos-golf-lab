@@ -30,7 +30,7 @@ const chatTransfer = (() => {
     'Vraag eerst goedkeuring voor aangepaste lesteksten en illustraties. Bij ontbrekende video: analyseer niet alsof je beelden hebt gezien.',
     'Retourneer alleen daadwerkelijk verwerkte onderdelen, met exact dezelfde batchId, id en revision; processed: true.',
     'Gebruik optioneel note: {title, subject, text, image} voor een goedgekeurde vervanging van een aantekening (image mag worden weggelaten om de bestaande te behouden).',
-    'Gebruik optioneel result: "analyse..." voor een swinganalyse. Laat note/result weg voor uitsluitend een verwerkingsbevestiging.',
+    'Gebruik optioneel result: "analyse..." voor een videoanalyse. Laat note/result weg voor uitsluitend een verwerkingsbevestiging.',
     'Maak chatgpt-retour.json; bij nieuwe illustraties mag dit in een ZIP met relatieve beeldpaden. Geen routines, verwijderingen of nieuwe IDs in dit retourbestand.',
     'Aanvullende nieuwe aantekeningen en routines kunnen via het bestaande golfboekje.json-importformaat worden aangeleverd.'
   ];
@@ -123,13 +123,13 @@ const chatTransfer = (() => {
   function pageHtml() {
     const sorted=[...state.notes].sort((a,b)=>b.date.localeCompare(a.date));
     const counts=Object.fromEntries(Object.keys(labels).map(k=>[k,sorted.filter(n=>status(n)===k).length]));
-    const section=(k)=>sorted.filter(n=>status(n)===k).map(n=>'<label class="transfer-choice"><input type="checkbox" class="transfer-item" value="'+esc(n.id)+'" '+(k==='pending'?'checked':'')+'><span>'+esc(isSwing(n)?'Swinganalyse · '+swingData(n).category:noteTitle(n))+'<small class="sub">'+esc(fmt(n.date))+'</small></span></label>').join('');
+    const section=(k)=>sorted.filter(n=>status(n)===k).map(n=>'<label class="transfer-choice"><input type="checkbox" class="transfer-item" value="'+esc(n.id)+'" '+(k==='pending'?'checked':'')+'><span>'+esc(isSwing(n)?'Videoanalyse · '+swingData(n).category:noteTitle(n))+'<small class="sub">'+esc(fmt(n.date))+'</small></span></label>').join('');
     return head('Exporteren naar ChatGPT')+'<p>Exporteer de geselecteerde onderdelen, verwerk ze in ChatGPT en importeer het retourbestand. Zonder API.</p>'+
       '<div class="notice">'+Object.keys(labels).map(k=>esc(labels[k])+': <strong>'+counts[k]+'</strong>').join(' · ')+'</div>'+
       (counts.pending?'<h3>Te verwerken</h3>'+section('pending'):'<p class="muted">Geen nieuwe of gewijzigde onderdelen.</p>')+
       (counts.exported?'<details><summary>Geëxporteerd ('+counts.exported+') – opnieuw exporteren</summary>'+section('exported')+'</details>':'')+
       (counts.processed?'<details><summary>Verwerkt ('+counts.processed+') – opnieuw laten verwerken</summary>'+section('processed')+'</details>':'')+
-      '<label class="transfer-choice"><input id="transfer-videos" type="checkbox"><span>Lokale swingvideo’s meenemen (ZIP)</span></label>'+
+      '<label class="transfer-choice"><input id="transfer-videos" type="checkbox"><span>Lokale video’s meenemen (ZIP)</span></label>'+
       '<p class="muted">Zonder video’s krijg je een JSON-bestand. Video’s zijn alleen beschikbaar op het apparaat waarop ze zijn gekoppeld. Je kiest zelf wat je deelt.</p>'+
       '<button class="btn solid" id="transfer-export">Selectie exporteren</button><div id="transfer-message" role="status"></div>'+
       '<button class="btn" data-go="import">Retourbestand importeren</button>';
@@ -161,7 +161,7 @@ const chatTransfer = (() => {
         }
         if(!found){missing++;row.videos.push({status:'not-available-on-device'})}
       }
-      if(missing&&!confirm('Bij '+missing+' swinganalyse(s) zijn geen lokale video’s gevonden. Toch exporteren?')) {msg.textContent='Export geannuleerd.';return}
+      if(missing&&!confirm('Bij '+missing+' videoanalyse(s) zijn geen lokale video’s gevonden. Toch exporteren?')) {msg.textContent='Export geannuleerd.';return}
       const json=new Blob([JSON.stringify(manifest(batchId,rows),null,2)],{type:'application/json'});
       const blob=include?await zip([{name:'chatgpt-export.json',blob:json},{name:'LEES-MIJ.txt',blob:new Blob([readme])},...attachments]):json;
       if(page!=='transfer')return;
@@ -178,7 +178,7 @@ const chatTransfer = (() => {
   }
   function returnPreview(data,preview) {
     const plan=planReturn(data,state);
-    const display=n=>isSwing(n)?'Swinganalyse · '+swingData(n).category:noteTitle(n);
+    const display=n=>isSwing(n)?'Videoanalyse · '+swingData(n).category:noteTitle(n);
     preview.innerHTML='<div class="notice">'+plan.accepted.length+' te bevestigen · '+plan.ignored.length+' overgeslagen</div>'+
       plan.accepted.map(({old,next,changed})=>'<article class="note"><h3>'+esc(display(next))+'</h3><div class="meta">'+esc(fmt(next.date))+' · '+(changed?'Inhoud wijzigen':'Alleen status bevestigen')+'</div>'+
         (changed?'<details><summary>Wijziging bekijken</summary><p><strong>Huidig</strong></p><p>'+esc(isSwing(old)?swingData(old).result:old.text)+'</p><p><strong>Voorgesteld</strong></p><p>'+esc(isSwing(next)?swingData(next).result:next.text)+'</p>'+(!isSwing(next)&&imgOkay(next.image)?draw(next):'')+'</details>':'')+'</article>').join('')+
