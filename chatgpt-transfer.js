@@ -124,7 +124,7 @@ const chatTransfer = (() => {
     const sorted=[...state.notes].sort((a,b)=>b.date.localeCompare(a.date));
     const counts=Object.fromEntries(Object.keys(labels).map(k=>[k,sorted.filter(n=>status(n)===k).length]));
     const section=(k)=>sorted.filter(n=>status(n)===k).map(n=>'<label class="transfer-choice"><input type="checkbox" class="transfer-item" value="'+esc(n.id)+'" '+(k==='pending'?'checked':'')+'><span>'+esc(isSwing(n)?'Swinganalyse · '+swingData(n).category:noteTitle(n))+'<small class="sub">'+esc(fmt(n.date))+'</small></span></label>').join('');
-    return head('Uitwisseling met ChatGPT')+'<p>Exporteren, verwerken in ChatGPT en het retourbestand importeren. Zonder API.</p>'+
+    return head('Exporteren naar ChatGPT')+'<p>Exporteer de geselecteerde onderdelen, verwerk ze in ChatGPT en importeer het retourbestand. Zonder API.</p>'+
       '<div class="notice">'+Object.keys(labels).map(k=>esc(labels[k])+': <strong>'+counts[k]+'</strong>').join(' · ')+'</div>'+
       (counts.pending?'<h3>Te verwerken</h3>'+section('pending'):'<p class="muted">Geen nieuwe of gewijzigde onderdelen.</p>')+
       (counts.exported?'<details><summary>Geëxporteerd ('+counts.exported+') – opnieuw exporteren</summary>'+section('exported')+'</details>':'')+
