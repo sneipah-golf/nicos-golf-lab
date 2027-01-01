@@ -29,6 +29,16 @@ main:has(>header.home) .import{color:#52634f;margin-top:12px}
 .transfer-choice input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;flex:0 0 20px;margin:2px 0 0;accent-color:#447a50}
 .transfer-choice span{min-width:0;overflow-wrap:anywhere}
 #transfer-message{overflow-wrap:anywhere}
+
+/* Secondary actions belong below the golf menu. */
+.home-data-actions{display:flex;justify-content:center;align-items:center;gap:12px;margin:12px 0 0}
+main:has(>header.home) .home-data-actions .import{margin:0;padding:13px 10px;min-height:44px}
+.home-sync{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:12px 5px 6px;margin:4px 0 0;border:0;border-top:1px solid #d7d0bc;background:transparent;color:#52634f;text-align:left;min-height:44px;font-size:15px}
+.home-sync-label{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.home-sync-status{min-width:0;text-align:right;font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:#52634f}
+.home-sync-status[data-ok="true"]{color:#397354}
+.home-sync-status[data-ok="true"]::before{content:"✓ ";font-weight:650}
+@media(max-width:350px){.home-sync{gap:8px;flex-wrap:wrap}.home-sync-status{margin-left:auto}.home-data-actions{gap:4px}}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body><main id="app"></main><div id="toast" role="status" aria-live="polite"></div><script src="./chatgpt-transfer.js"></script><script>"use strict";
 const app=document.getElementById('app'), key='golfboekje.v1';
@@ -38,7 +48,7 @@ const trainingCategories=["Putten", "Chippen", "Pitchen", "Full swing", "Bunkers
 const defaultTraining={};
 let state;try{state=JSON.parse(localStorage.getItem(key))||initial}catch{state=initial}
 let page='home',lastDate='',draft=null,search='',group='',routineDraft=null;
-const iconPaths={video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3M18 5l2 2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',book:'<path d="M12 6c-3-3-7-3-9-2v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2v15"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4"/>',chev:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m15 6-6 6 6 6"/>',check:'<path d="m5 12 4 4L19 6"/>'};
+const iconPaths={video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3M18 5l2 2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',book:'<path d="M12 6c-3-3-7-3-9-2v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 2v15"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/>',sync:'<path d="M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 11.6-2.8L20 9M4 15l2.9 2.8A7 7 0 0 0 18.5 15"/>',chev:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m15 6-6 6 6 6"/>',check:'<path d="m5 12 4 4L19 6"/>'};
 const ico=(name,cls='')=>'<svg aria-hidden="true" class="icon '+cls+'" viewBox="0 0 24 24">'+iconPaths[name]+'</svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -101,7 +111,7 @@ function relatedLinks(n){
 }
 function classify(t){let x=t.toLowerCase();for(const [cat,re] of [['Putting',/putt/],['Chipping',/chip/],['Pitching',/pitch/],['Bunker',/bunker|zand/],['Grip',/grip|vastpakken/],['Rotatie',/rotatie|borsthoogte|schouderdraai|borst.*rug/],['Ritme en tempo',/ritme|tempo|rustmoment|moment van rust|vloeiend|pauze/],['Impact',/impact|balcontact/],['Finish',/finish|eindhouding/],['Downswing',/downswing/],['Backswing',/backswing/],['Set-up',/gewicht|afstand.*bal|houding|balpositie|stand|voorvoet/],['Oefeningen',/oefen/]])if(re.test(x))return cat;return 'Overig'}
 function render(){releaseSwingUrls();let html='';
-if(page==='home'){html='<header class="home"><svg class="flag" viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="68" rx="39" ry="7" stroke-width="1.5"/><path d="M50 68V8l32 11-32 11"/><circle cx="23" cy="61" r="4" stroke-width="1.5"/></svg><h1>Nico&#39;s Golf Lab</h1><p class="home-subtitle">Een amateur oefent tot hij het goed doet. Een professional oefent tot hij het niet meer fout doet!</p></header><div class="menu">'+nav('routine','timer','Opwarmroutine','30 minuten',true)+nav('training','target','Trainen')+nav('swing','video','Swinganalyse')+nav('capture','plus','Nieuwe aantekening',state.notes.filter(n=>isPending(n)&&chatTransfer.status(n)!=='processed').length?state.notes.filter(n=>isPending(n)&&chatTransfer.status(n)!=='processed').length+' openstaand':'')+nav('dates','calendar','Aantekeningen op datum')+nav('subjects','book','Aantekeningen op onderwerp')+nav('search','search','Zoeken')+nav('transfer','upload','Uitwisseling met ChatGPT',state.notes.filter(n=>chatTransfer.status(n)==='pending').length+' te verwerken')+'</div><button class="import" data-go="import">'+ico('upload')+' Importeren</button>'}
+if(page==='home'){html='<header class="home"><svg class="flag" viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="68" rx="39" ry="7" stroke-width="1.5"/><path d="M50 68V8l32 11-32 11"/><circle cx="23" cy="61" r="4" stroke-width="1.5"/></svg><h1>Nico&#39;s Golf Lab</h1><p class="home-subtitle">Een amateur oefent tot hij het goed doet. Een professional oefent tot hij het niet meer fout doet!</p></header><div class="menu">'+nav('routine','timer','Opwarmroutine','30 minuten',true)+nav('training','target','Trainen')+nav('swing','video','Swinganalyse')+nav('capture','plus','Nieuwe aantekening',state.notes.filter(n=>isPending(n)&&chatTransfer.status(n)!=='processed').length?state.notes.filter(n=>isPending(n)&&chatTransfer.status(n)!=='processed').length+' openstaand':'')+nav('dates','calendar','Aantekeningen op datum')+nav('subjects','book','Aantekeningen op onderwerp')+nav('search','search','Zoeken')+'</div><div class="home-data-actions"><button class="import" data-go="import">'+ico('upload')+' Importeren</button><button class="import" data-go="transfer">'+ico('download')+' Exporteren</button></div>'}
 else if(page==='training'){html=head('Trainen')+'<div class="list">'+trainingCategories.map(c=>{let r=(state.training||{})[c]||defaultTraining[c];return '<button class="list-row" data-training="'+esc(c)+'"><span>'+esc(c)+'<small class="sub">'+(r?r.steps.at(-1).end+' minuten':'Nog geen routine')+'</small></span>'+ico('chev','chev')+'</button>'}).join('')+'</div>'}
 else if(page==='trainingDetail'){let r=(state.training||{})[group]||defaultTraining[group];html=head(group,'training')+(r?'<p class="muted">'+esc(r.steps.at(-1).end)+' minuten · Trainingsroutine</p>'+r.steps.map(s=>'<div class="routine-step"><div class="time">'+esc(s.start)+'–'+esc(s.end)+'<br><small class="muted">min.</small></div><div style="min-width:0;flex:1"><h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p>'+trainingIllustrations(group,s)+trainingReferences(s.noteIds)+'</div></div>').join(''):'<div class="empty">Nog geen persoonlijke trainingsroutine voor dit onderdeel.</div>')}
 else if(page==='dates'||page==='subjects'){let isDate=page==='dates',notes=isDate?golfNotes():subjectNotes();let values=isDate?[...new Set(notes.map(n=>n.date))].sort().reverse():['Te verwerken','Geëxporteerd','Verwerkt',...subjects].filter(s=>notes.some(n=>subjectLabel(n)===s));html=head(isDate?'Op datum':'Op onderwerp')+(values.length?'<div class="list">'+values.map(v=>'<button class="list-row" data-group="'+esc(v)+'"><span>'+esc(isDate?fmt(v):v)+'<small class="sub">'+notes.filter(n=>(isDate?n.date:subjectLabel(n))===v).length+' aantekeningen</small></span>'+ico('chev','chev')+'</button>').join('')+'</div>':'<div class="empty">Nog geen aantekeningen.</div><button class="btn" data-go="capture">Nieuwe aantekening</button>')}
@@ -237,7 +247,7 @@ render();
     if(page==='home'||page==='sync'||page==='dates'||page==='subjects'||page==='dateGroup'||page==='subjectGroup'||page==='routine'||page==='training'||page==='trainingDetail'||page==='detail')render();
     else if(page==='search')updateSearch();
   }
-  function show(msg){status=msg;const e=document.getElementById('sync-status');if(e)e.textContent=msg;}
+  function show(msg){status=msg;const e=document.getElementById('sync-status');if(e){e.textContent=msg;e.setAttribute('data-ok',String(msg.startsWith('Gesynchroniseerd')));}}
   const saveBase = hash => {try{localStorage.setItem(baseKey,JSON.stringify(hash));base=hash;return true}catch{show('Synchronisatie gestopt: browseropslag vol.');return false}};
   function schedule(delay=600){clearTimeout(timer);if(token&&!conflicts.length)timer=setTimeout(()=>sync(),delay);}
   persist = function(next){
@@ -292,8 +302,10 @@ render();
     if(page==='sync'){renderSync();return}
     oldRender();
     if(page==='home'){
-      const b=document.createElement('button');b.className='import';b.dataset.go='sync';b.style.display='block';b.style.margin='6px auto 0';b.textContent='Synchroniseren';
-      const p=document.createElement('p');p.id='sync-status';p.className='muted';p.style.textAlign='center';p.style.fontSize='12px';p.textContent=status||(token?'Verbonden':'Nog niet verbonden');app.append(b,p);
+      const b=document.createElement('button');b.className='home-sync';b.dataset.go='sync';b.type='button';
+      const msg=status||(token?'Verbonden':'Nog niet verbonden');
+      b.innerHTML='<span class="home-sync-label">'+ico('sync')+' Synchronisatie</span><span class="home-sync-status" id="sync-status" aria-live="polite" data-ok="'+String(msg.startsWith('Gesynchroniseerd'))+'">'+esc(msg)+'</span>';
+      app.append(b);
     }
     if(page==='import'){
       const ps=app.querySelectorAll('p.muted');if(ps.length)ps[ps.length-1].textContent='Na import worden gegevens lokaal bewaard en, zodra verbonden, gesynchroniseerd met je privé-repository.';
