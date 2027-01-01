@@ -39,6 +39,14 @@ main:has(>header.home) .home-data-actions .import{margin:0;padding:13px 10px;min
 .home-sync-status[data-ok="true"]{color:#397354}
 .home-sync-status[data-ok="true"]::before{content:"✓ ";font-weight:650}
 @media(max-width:350px){.home-sync{gap:8px;flex-wrap:wrap}.home-sync-status{margin-left:auto}.home-data-actions{gap:4px}}
+
+/* Welcome animation only: independent of the home render and all saved golf data. */
+#golf-welcome-intro{position:fixed;z-index:4;top:0;left:0;width:0;height:0;padding:0;border:0;border-radius:0;background:#173e2c;color:#e4d7b6;overflow:hidden;text-align:initial;display:block;touch-action:none;transition:height .48s cubic-bezier(.36,.03,.24,1)}
+#golf-welcome-intro:hover{background:#173e2c}
+#golf-welcome-intro.golf-welcome-closing{pointer-events:none}
+.golf-welcome-stage{position:absolute;width:100%;height:100%;inset:0 0 auto;display:flex;align-items:center;justify-content:flex-start;padding-top:8px;flex-direction:column;overflow:hidden}
+.golf-welcome-swing{display:block;width:100%;height:auto;max-height:100%;color:#e4d7b6;flex-shrink:0}
+@media(prefers-reduced-motion:reduce){#golf-welcome-intro{transition:none}}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body><main id="app"></main><div id="toast" role="status" aria-live="polite"></div><script src="./chatgpt-transfer.js"></script><script>"use strict";
 const app=document.getElementById('app'), key='golfboekje.v1';
@@ -317,5 +325,5 @@ render();
   render();if(token)schedule(200);
 })();
 
-</script></body></html>
+</script><script src="./welcome-intro.js"></script></body></html>
 
